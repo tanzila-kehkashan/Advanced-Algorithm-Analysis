@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Genetic algorithm simulator</title>
+<meta name="claude:search" content="A classroom simulator of a genetic algorithm. Step through fitness, roulette wheel selection, crossover, mutation and survival on 5-bit chromosomes, then watch a travelling salesman route evolve live with population and mutation controls. White page with red and blue parents. Also called a GA visualizer or evolution demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#eef0f4);--dim:light-dark(#555b66,#a9b0bd);--line:light-dark(#d5d8de,#343a45);--soft:light-dark(#f1f2f5,#1a1f28);--a:light-dark(#c1121f,#ff7a80);--b:light-dark(#0b4f8a,#79b8f2);--as:light-dark(#fbe3e4,#4a1a20);--bs:light-dark(#dcebf8,#16344f);--hit:light-dark(#ffd23f,#ffd23f);--on:light-dark(#fff,#0f1217)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Literata,Georgia,serif;overflow-x:clip}
+.band{padding:clamp(22px,3vw,44px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+h1,h2{font-weight:700;line-height:1.08;margin:0;text-wrap:balance}h1{font-size:clamp(32px,4.6vw,50px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:19px;margin:0 0 10px}p{margin:8px 0;max-width:68ch}
+button,select{font:600 16px Literata,Georgia,serif;min-height:46px;padding:0 18px;border-radius:6px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.go{background:var(--ink);color:var(--bg)}button:hover{background:var(--soft)}button.go:hover{opacity:.86;background:var(--ink)}
+:focus-visible{outline:3px solid var(--hit);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+svg{display:block;width:100%}svg text{font-family:Literata,Georgia,serif;fill:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;align-items:end;margin-bottom:18px}
+#steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0 0 16px;padding:0;list-style:none}
+#steps li{border-top:5px solid var(--line);padding-top:6px;font-size:15px;color:var(--dim)}#steps li.past{border-color:var(--dim)}#steps li.now{border-color:var(--a);color:var(--ink);font-weight:700}
+#say{font-size:clamp(18px,2vw,22px);line-height:1.4;min-height:3.9em;margin:0 0 12px;max-width:80ch}
+.lab{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:22px 40px;align-items:start}
+.bits{display:inline-flex;gap:3px}.bits i{font:700 19px/34px Literata,Georgia,serif;width:30px;text-align:center;background:var(--soft);border-radius:4px}
+.bits .a{background:var(--as);color:var(--a)}.bits .b{background:var(--bs);color:var(--b)}.bits .m{background:var(--hit);color:#10131a;animation:pop .5s}.bits .cut{margin-left:14px;position:relative}.bits .cut::before{content:"";position:absolute;left:-10px;top:-6px;bottom:-6px;border-left:2.5px dashed var(--ink)}
+@keyframes pop{50%{transform:scale(1.5)}}
+.ind{display:grid;grid-template-columns:24px auto 62px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ind b.p1{color:var(--a)}.ind b.p2{color:var(--b)}.ind.out{opacity:.4;text-decoration:line-through}
+.bar{height:26px;background:var(--soft);border-radius:4px;position:relative;overflow:hidden}.bar u{position:absolute;inset:0 auto 0 0;background:var(--line);transition:width .5s}.bar span{position:absolute;left:8px;line-height:26px;font-size:15px;font-weight:600;white-space:nowrap}
+#bench{min-height:290px}.kid{display:grid;grid-template-columns:86px auto minmax(0,1fr);gap:10px;align-items:center;margin:10px 0}.pin{transition:transform 1s cubic-bezier(.2,.8,.3,1)}
+.charts{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px 40px;margin-top:20px}@media(max-width:640px){.charts{grid-template-columns:minmax(0,1fr)}#steps li{font-size:13px}.ind{grid-template-columns:18px auto 48px minmax(0,1fr);gap:7px}.bits i{width:25px;font-size:17px}}
+</style>
+<main><section class="band"><div class="in">
+<div class="top"><div><h1>Watch a genetic algorithm work</h1><p>Find the x from 0 to 31 with the highest fitness. Press Next step, or the right arrow key.</p></div>
+<label>Function<br><select id="fn"><option value="sq">f(x) = x² (one peak)</option><option value="hill">Two hills (has a trap)</option></select></label></div>
+<ol id="steps"></ol>
+<div class="row" style="margin-bottom:14px"><button class="go" id="next">Next step</button><button id="one">Finish this generation</button><button id="ten">Run 10 generations</button><button id="reset">Start again</button><strong id="gen" style="margin-left:auto"></strong></div>
+<p id="say" aria-live="polite"></p>
+<div class="lab"><div><h3 id="poph">Population</h3><div id="pop"></div></div><div id="bench"></div></div>
+<div class="charts"><div><h3>Where the solutions sit on the curve</h3><svg id="curve" height="230" role="img" aria-label="Fitness curve with the population marked as dots"></svg></div><div><h3>Best and average fitness</h3><svg id="hist" height="230" role="img" aria-label="Best and average fitness by generation"></svg></div></div>
+</div></section>
+<style>
+.route{background:var(--soft)}.duo{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px 40px;margin-top:16px}@media(max-width:760px){.duo{grid-template-columns:minmax(0,1fr)}}
+#map{background:var(--bg);border-radius:8px}.nums{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-bottom:14px}.nums strong{display:block;font-size:34px;line-height:1.1}.nums div{font-size:15px;color:var(--dim)}.nums strong{color:var(--ink)}
+.ctl{display:grid;gap:2px;margin:12px 0}.ctl input[type=range]{width:100%;height:44px;accent-color:var(--a)}.chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--a)}
+.route button{background:var(--bg)}.route button.go{background:var(--ink)}.try li{margin:8px 0}
+</style>
+<section class="band route"><div class="in"><h2>Now a real problem: the shortest delivery route</h2>
+<p>A van must visit all 22 stops once and return. There are more than 25 billion billion possible routes, so checking them all is not practical. Each chromosome here is an order of stops.</p>
+<div class="duo"><div><svg id="map" height="460" role="img" aria-label="Best route found so far through 22 stops"></svg><div class="row" style="margin-top:14px"><button class="go" id="run">Start evolving</button><button id="again">Restart, same stops</button><button id="fresh">New stops</button></div></div>
+<div><div class="nums"><div><strong id="rg">0</strong>generation</div><div><strong id="rs">0%</strong>shorter than the first best</div></div>
+<svg id="rh" height="150" role="img" aria-label="Best and average route length by generation"></svg>
+<div class="ctl"><label for="ps">Population: <b id="psv"></b></label><input type="range" id="ps" min="10" max="200" step="10" value="80"></div>
+<div class="ctl"><label for="mr">Mutation rate: <b id="mrv"></b></label><input type="range" id="mr" min="0" max="100" step="5" value="30"></div>
+<label class="chk"><input type="checkbox" id="cx" checked>Use crossover</label></div></div>
+<h3 style="margin-top:26px">Try these with the class</h3><ol class="try"><li>Set mutation to 0% and restart. The population usually becomes nearly identical and the route stops improving.</li><li>Set mutation to 100%, then compare with 30%. Which settles on a shorter route?</li><li>Use a population of 10, then 200. What do you gain, and what does it cost?</li><li>Press Restart twice. Do you always get the same final route? What does that say about genetic algorithms?</li></ol>
+</div></section></main>
+<script>
+{const $=i=>document.getElementById(i),R=Math.random,ri=n=>Math.floor(R()*n),B=v=>v.toString(2).padStart(5,'0'),N='ABCD';
+const FN={sq:{f:x=>x*x,start:[5,10,15,20],max:961},hill:{f:x=>Math.round(2+60*Math.exp(-(((x-7)/3.2)**2))+98*Math.exp(-(((x-26)/2.6)**2))),start:[2,5,11,14],max:100}};
+const ST=['Fitness','Selection','Crossover','Mutation','Survival'];let S;
+const f=x=>FN[S.fn].f(x),avg=p=>p.reduce((s,x)=>s+f(x),0)/p.length,best=p=>p.reduce((a,b)=>f(b)>f(a)?b:a);
+function plan(){const p=S.pop,t=p.reduce((s,x)=>s+f(x),0);let c=0;const cum=p.map(x=>c+=f(x)/t),pick=r=>Math.max(0,cum.findIndex(k=>r<=k+1e-9));
+let r1=R(),r2,i,j,n=0,cut=1+ri(4),mk=ri(2),mb=ri(5);const first=S.fn==='sq'&&S.gen===0;
+if(first){r1=.8;r2=.3;cut=2;mk=1;mb=3}i=pick(r1);if(!first)do{r2=R();j=pick(r2)}while(j===i&&++n<200);j=pick(r2);if(j===i)j=(i+1)%4;
+const P=B(p[i]),Q=B(p[j]),k=[P.slice(0,cut)+Q.slice(cut),Q.slice(0,cut)+P.slice(cut)],m=[...k];m[mk]=[...m[mk]].map((b,x)=>x===mb?1-b:b).join('');
+const all=[...p.map((x,q)=>({x,n:N[q]})),...m.map((s,q)=>({x:parseInt(s,2),n:q?'C2':'C1'}))].sort((a,b)=>f(b.x)-f(a.x));
+S.g={t,cum,r1,r2,i,j,cut,k,m,mk,mb,all}}
+function init(fn){S={fn,pop:[...FN[fn].start],gen:0,st:0,h:[]};S.h.push([f(best(S.pop)),avg(S.pop)]);plan()}
+function step(){if(S.st<4)S.st++;else{S.pop=S.g.all.slice(0,4).map(o=>o.x);S.gen++;S.st=0;S.h.push([f(best(S.pop)),avg(S.pop)]);plan()}}
+const bits=(s,c=()=>'')=>'<span class="bits">'+[...s].map((b,i)=>`<i class="${c(i)}">${b}</i>`).join('')+'</span>';
+function say(){const g=S.g,p=S.pop,b=best(p);return[()=>f(b)>=FN[S.fn].max?`The best possible solution, x = ${b}, has been found after ${S.gen} generation${S.gen===1?'':'s'}.`:`Every chromosome is decoded to x and scored. ${N[p.indexOf(b)]} is the fittest, with x = ${b} and fitness ${f(b)}.`,
+()=>`The wheel is spun twice. Fitter chromosomes own bigger slices, so they are chosen more often. ${N[g.i]} and ${N[g.j]} become the parents.`,
+()=>`Both parents are cut after bit ${g.cut} and swap tails. The colours show which parent each bit came from.`,
+()=>`One random bit flips: bit ${g.mb+1} of Child ${g.mk+1} changes from ${g.k[g.mk][g.mb]} to ${g.m[g.mk][g.mb]}, so x goes from ${parseInt(g.k[g.mk],2)} to ${parseInt(g.m[g.mk],2)}.`,
+()=>`Parents and children are ranked together. The best four survive and form generation ${S.gen+1}.`][S.st]()}
+function bench(){const g=S.g,p=S.pop,P=B(p[g.i]),Q=B(p[g.j]);
+if(S.st===0)return`<h3>What the bits mean</h3><p>${bits(B(best(p)))}</p><p>${[...B(best(p))].map((b,i)=>b+' × '+2**(4-i)).join(' + ')} = <b>${best(p)}</b></p><p>Each generation repeats the five steps above. Good bit patterns spread, and poor ones disappear.</p>`;
+if(S.st===1){let a=0;const F=['--as','--bs'],pt=(t,r)=>[150+r*Math.sin(t*6.28318),150-r*Math.cos(t*6.28318)];
+return`<h3>Roulette wheel</h3><svg viewBox="0 0 300 300" style="max-width:320px;margin:auto">`+p.map((x,i)=>{const s=a,e=g.cum[i];a=e;const[u,v]=pt(s,112),[w,z]=pt(e,112),[lx,ly]=pt((s+e)/2,72),c=i===g.i?'--as':i===g.j?'--bs':'--soft';return`<path d="M150 150L${u} ${v}A112 112 0 ${+(e-s>.5)} 1 ${w} ${z}Z" fill="var(${c})" stroke="var(--ink)" stroke-width="1.5"/>`+(e-s>.05?`<text x="${lx}" y="${ly+5}" text-anchor="middle" font-size="16" font-weight="700">${N[i]} ${Math.round((e-s)*100)}%</text>`:'')}).join('')+[[g.r1,'--a','1'],[g.r2,'--b','2']].map(([r,c,n])=>`<g class="pin" data-r="${r*360}" style="transform-origin:150px 150px;transform:rotate(-${200+n*90}deg)"><path d="M150 40l-8 -14h16z" fill="var(${c})"/><circle cx="150" cy="17" r="13" fill="var(${c})"/><text x="150" y="22" text-anchor="middle" font-size="14" font-weight="700" style="fill:var(--on)">${n}</text></g>`).join('')+`</svg><p style="text-align:center">Spin 1: r = ${g.r1.toFixed(2)}, Spin 2: r = ${g.r2.toFixed(2)}</p>`}
+if(S.st===4)return`<h3>All six, ranked</h3>`+g.all.map((o,i)=>`<div class="ind ${i>3?'out':''}"><b>${o.n}</b>${bits(B(o.x))}<span>x = ${o.x}</span><div class="bar"><u style="width:${f(o.x)/FN[S.fn].max*100}%"></u><span>${f(o.x)}</span></div></div>`).join('');
+const cutc=(c)=>i=>c(i)+(i===g.cut?' cut':''),ch=S.st===3?g.m:g.k,kid=(s,q)=>`<div class="kid"><b>Child ${q+1}</b>${bits(s,i=>S.st===3&&q===g.mk&&i===g.mb?'m':((i<g.cut)===(q===0)?'a':'b')+(S.st===2&&i===g.cut?' cut':''))}<span>x = ${parseInt(s,2)}, fitness ${f(parseInt(s,2))}</span></div>`;
+return`<h3>Parents</h3><div class="kid"><b style="color:var(--a)">${N[g.i]}</b>${bits(P,cutc(()=>'a'))}<span>x = ${p[g.i]}</span></div><div class="kid"><b style="color:var(--b)">${N[g.j]}</b>${bits(Q,cutc(()=>'b'))}<span>x = ${p[g.j]}</span></div><h3 style="margin-top:20px">${S.st===3?'Children after mutation':'Children after crossover'}</h3>`+ch.map(kid).join('')}
+function lines(el,h,cs,lo){const W=el.clientWidth||300,H=el.height.baseVal.value,all=h.flat(),mx=Math.max(...all)*1.04,mn=lo?Math.min(...all)*.95:0,n=Math.max(h.length-1,1),X=i=>44+i/n*(W-60),Y=v=>H-26-(v-mn)/(mx-mn||1)*(H-44);
+el.setAttribute('viewBox',`0 0 ${W} ${H}`);const e=h[h.length-1],d=k=>h.map((q,i)=>X(i).toFixed(1)+','+Y(q[k]).toFixed(1)).join(' ');const ya=lo?16:H-54,yb=lo?35:H-35;
+el.innerHTML=`<path d="M44 8V${H-26}H${W-10}" fill="none" stroke="var(--dim)"/><text x="38" y="16" text-anchor="end" font-size="13">${Math.round(mx/1.04)}</text><text x="38" y="${H-24}" text-anchor="end" font-size="13">${Math.round(mn)}</text><text x="${(W+34)/2}" y="${H-6}" text-anchor="middle" font-size="13">Generation (0 to ${h.length-1})</text>`+[1,0].map(k=>`<polyline points="${d(k)}" fill="none" stroke="var(${cs[k]})" stroke-width="3"/><circle cx="${X(h.length-1)}" cy="${Y(e[k])}" r="5" fill="var(${cs[k]})"/>`).join('')+`<text x="${W-16}" y="${ya}" text-anchor="end" font-size="14" font-weight="700" style="fill:var(${cs[0]})">Best</text><text x="${W-16}" y="${yb}" text-anchor="end" font-size="14" font-weight="700" style="fill:var(${cs[1]})">Average</text>`}
+function curve(){const el=$('curve'),W=el.clientWidth||500,H=230,X=x=>30+x/31*(W-50),Y=v=>H-34-v/FN[S.fn].max*(H-66);el.setAttribute('viewBox',`0 0 ${W} ${H}`);let s='';for(let x=0;x<=31;x+=.25)s+=(x?'L':'M')+X(x)+' '+Y(f(x));
+const at={};S.pop.forEach((x,i)=>(at[x]??=[]).push(N[i]));let o=`<path d="${s}" fill="none" stroke="var(--dim)" stroke-width="2.5"/><path d="M${X(0)} ${H-34}H${X(31)}" stroke="var(--dim)"/>`+[0,5,10,15,20,25,31].map(x=>`<text x="${X(x)}" y="${H-14}" text-anchor="middle" font-size="13">${x}</text>`).join('');
+o+=Object.entries(at).map(([x,n])=>`<circle cx="${X(+x)}" cy="${Y(f(+x))}" r="9" fill="var(--ink)"/><text x="${X(+x)}" y="${Y(f(+x))-15}" text-anchor="middle" font-size="15" font-weight="700">${n.join(' ')}</text>`).join('');
+if(S.st>1)o+=(S.st===2?S.g.k:S.g.m).map((b,i)=>{const x=parseInt(b,2);return`<circle cx="${X(x)}" cy="${Y(f(x))}" r="10" fill="var(--hit)" stroke="#10131a" stroke-width="2"/><text x="${X(x)}" y="${Math.min(Y(f(x))+27,H-38)}" text-anchor="middle" font-size="14" font-weight="700">C${i+1}</text>`}).join('');el.innerHTML=o}
+function draw(){const g=S.g;$('steps').innerHTML=ST.map((s,i)=>`<li class="${i===S.st?'now':i<S.st?'past':''}">${s}</li>`).join('');$('gen').textContent='Generation '+S.gen;$('say').textContent=say();$('next').textContent=S.st===4?'Next generation':'Next step';
+$('pop').innerHTML=S.pop.map((x,i)=>`<div class="ind"><b class="${S.st&&i===g.i?'p1':S.st&&i===g.j?'p2':''}">${N[i]}</b>${bits(B(x),()=>S.st&&i===g.i?'a':S.st&&i===g.j?'b':'')}<span>x = ${x}</span><div class="bar"><u style="width:${f(x)/FN[S.fn].max*100}%"></u><span>fitness ${f(x)}</span></div></div>`).join('')+`<p>Average fitness: <b>${avg(S.pop).toFixed(1)}</b></p>`;
+$('bench').innerHTML=bench();requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('.pin').forEach(p=>p.style.transform=`rotate(${p.dataset.r}deg)`)));curve();lines($('hist'),S.h,['--a','--b'])}
+$('next').onclick=()=>{step();draw()};$('one').onclick=()=>{do step();while(S.st);draw()};$('ten').onclick=()=>{for(let i=0;i<10;i++)do step();while(S.st);draw()};
+$('reset').onclick=()=>{init(S.fn);draw()};$('fn').onchange=e=>{init(e.target.value);draw()};
+addEventListener('keydown',e=>{if(e.key==='ArrowRight'&&!/INPUT|SELECT/.test(e.target.tagName)){e.preventDefault();step();draw()}});
+/* route */
+const NC=22;let C=[],D=[],T,on=false,last=0;
+const len=t=>{let s=D[t[NC-1]][t[0]];for(let i=1;i<NC;i++)s+=D[t[i-1]][t[i]];return s},shuf=()=>{const a=[...Array(NC).keys()];for(let i=NC-1;i;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+function dist(){D=C.map(a=>C.map(b=>Math.hypot(a[0]-b[0],(a[1]-b[1])*.66)))}
+function stops(){C=[];while(C.length<NC){const c=[4+R()*92,6+R()*88];if(C.every(q=>Math.hypot(q[0]-c[0],(q[1]-c[1])*.66)>9))C.push(c)}dist()}
+const rank=p=>p.map(t=>({t,l:len(t)})).sort((a,b)=>a.l-b.l);
+function start(){T={p:rank(Array.from({length:+$('ps').value},shuf)),g:0,h:[]};note()}
+function note(){T.h.push([T.p[0].l,T.p.reduce((s,q)=>s+q.l,0)/T.p.length])}
+function evolve(){const n=+$('ps').value,m=$('mr').value/100,cx=$('cx').checked,P=T.p,tour=()=>{let b=P[ri(P.length)];for(let i=0;i<2;i++){const c=P[ri(P.length)];if(c.l<b.l)b=c}return b.t},out=[P[0].t];
+while(out.length<n){const a=tour();let k=[...a];if(cx){const b=tour(),i=ri(NC),j=i+1+ri(NC-i),mid=a.slice(i,j),s=new Set(mid),r=b.filter(c=>!s.has(c));k=[...r.slice(0,i),...mid,...r.slice(i)]}
+if(R()<m){let i=ri(NC),j=ri(NC);if(i>j)[i,j]=[j,i];k=[...k.slice(0,i),...k.slice(i,j+1).reverse(),...k.slice(j+1)]}out.push(k)}T.p=rank(out);T.g++;note()}
+function route(){const el=$('map'),W=el.clientWidth||600,H=460,X=c=>c[0]/100*W,Y=c=>c[1]/100*H,pl=t=>[...t,t[0]].map(i=>X(C[i]).toFixed(1)+','+Y(C[i]).toFixed(1)).join(' '),P=T.p;el.setAttribute('viewBox',`0 0 ${W} ${H}`);
+el.innerHTML=[.25,.5,.75].map(q=>P[Math.floor(q*(P.length-1))].t).map(t=>`<polyline points="${pl(t)}" fill="none" stroke="var(--line)" stroke-width="1.5"/>`).join('')+`<polyline points="${pl(P[0].t)}" fill="none" stroke="var(--a)" stroke-width="4.5" stroke-linejoin="round"/>`+C.map((c,i)=>`<circle cx="${X(c)}" cy="${Y(c)}" r="${i?8:12}" fill="var(--${i?'b':'ink'})" stroke="var(--bg)" stroke-width="2.5"/>`+(i?'':`<text x="${X(c)}" y="${Y(c)<40?Y(c)+32:Y(c)-19}" text-anchor="middle" font-size="15" font-weight="700" stroke="var(--bg)" stroke-width="5" paint-order="stroke">Depot</text>`)).join('');
+$('rg').textContent=T.g;$('rs').textContent=Math.round((1-P[0].l/T.h[0][0])*100)+'%';lines($('rh'),T.h,['--a','--b'],1)}
+const lab=()=>{$('psv').textContent=$('ps').value;$('mrv').textContent=$('mr').value+'%'},btn=()=>$('run').textContent=on?'Pause':T.g?'Continue':'Start evolving';
+function loop(t){if(!on)return;if(t-last>70){last=t;evolve();route();if(T.g>=600)on=false}btn();requestAnimationFrame(loop)}
+$('run').onclick=()=>{if(T.g>=600){start()}on=!on;btn();if(on)requestAnimationFrame(loop)};const stop=()=>{on=false;start();route();btn()};$('again').onclick=stop;$('fresh').onclick=()=>{stops();stop()};$('ps').oninput=$('mr').oninput=lab;
+function boot(d){init('sq');stops();if(d?.S?.pop){S=d.S;$('fn').value=S.fn;C=d.C;dist();$('ps').value=d.ps;$('mr').value=d.mr;$('cx').checked=d.cx}start();lab();draw();route();btn();const ro=new ResizeObserver(()=>{curve();lines($('hist'),S.h,['--a','--b']);route()});ro.observe($('curve'));ro.observe($('map'))}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,C,ps:$('ps').value,mr:$('mr').value,cx:$('cx').checked}));hot?.ready?hot.ready(boot):boot(hot?.data);
+}</script></body></html>
